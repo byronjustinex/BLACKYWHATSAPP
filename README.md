@@ -43,8 +43,8 @@
 ## Quick Self-Host Install
 Requires **Node.js 18+**, **npm**, and **FFmpeg** (`yt-dlp` optional).
 ```bash
-git clone [https://github.com/byronjustinex/YOUR_REPO.git](https://github.com/byronjustinex/YOUR_REPO.git)
-cd YOUR_REPO
+git clone [https://github.com/byronjustinex/BLACKYWHATSAPP.git](https://github.com/byronjustinex/BLACKYWHATSAPP.git)
+cd BLACKYWHATSAPP
 npm install
 cp .env.example .env
 # Edit .env with SESSION_ID (or leave blank to scan QR), BOT_NAME, OWNER_*, and channel links
