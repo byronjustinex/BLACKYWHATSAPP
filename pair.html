@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>BLACKY BOT — Pair Device</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0d1117; color: #e6edf3; display: grid; place-items: center; min-height: 100vh; padding: 20px; }
+  .card { width: 100%; max-width: 400px; background: #161b22; border: 1px solid #30363d; border-radius: 14px; padding: 26px; box-sizing: border-box; }
+  h1 { margin: 0 0 6px; font-size: 20px; letter-spacing: 0.25em; }
+  p { margin: 0 0 18px; color: #8b949e; font-size: 13px; }
+  label { display: block; font-size: 12px; color: #8b949e; margin-bottom: 6px; }
+  input { width: 100%; box-sizing: border-box; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 11px 12px; color: #e6edf3; font-size: 15px; margin-bottom: 14px; }
+  button { width: 100%; background: #238636; border: none; border-radius: 8px; padding: 12px; color: #fff; font-weight: 600; font-size: 14px; cursor: pointer; }
+  button:hover { background: #2ea043; }
+  .out { margin-top: 16px; padding: 12px; border-radius: 8px; background: #0d1117; border: 1px solid #30363d; text-align: center; font-family: ui-monospace, monospace; font-size: 20px; letter-spacing: 0.2em; display: none; }
+  .err { color: #f85149; font-size: 13px; letter-spacing: normal; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>BLACKY BOT</h1>
+    <p>Link your WhatsApp session using a pairing code.</p>
+    <label for="token">Access Token (PAIR_TOKEN)</label>
+    <input id="token" type="password" placeholder="Enter your PAIR_TOKEN" />
+    <label for="phone">WhatsApp Number (with country code)</label>
+    <input id="phone" type="tel" placeholder="e.g. 254712345678" />
+    <button id="btn">Generate Pairing Code</button>
+    <div id="out" class="out"></div>
+  </div>
+  <script>
+    const qs = new URLSearchParams(location.search);
+    if (qs.get("token")) document.getElementById("token").value = qs.get("token");
+    document.getElementById("btn").onclick = async () => {
+      const out = document.getElementById("out");
+      const token = document.getElementById("token").value.trim();
+      const phone = document.getElementById("phone").value.replace(/\D/g, "");
+      out.style.display = "block";
+      out.className = "out";
+      out.textContent = "Requesting...";
+      try {
+        const res = await fetch("/api/pair", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Pair-Token": token },
+          body: JSON.stringify({ phone }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Request failed");
+        out.textContent = data.code || data.message || "OK";
+      } catch (e) {
+        out.className = "out err";
+        out.textContent = e.message;
+      }
+    };
+  </script>
+</body>
+</html>
