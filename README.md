@@ -8,7 +8,7 @@
   <p><strong>Multi-feature WhatsApp bot with music & cover art, stickers with sound, TikTok packs, status tools, anti-delete, group moderation, local AI, and QR/Pairing-Code linking.</strong></p>
 
   <p>
-    <a href="https://YOUR-LIVE-URL">
+    <a href="https://blackywhatsapp.onrender.com">
       <img src="https://img.shields.io/badge/PAIR_BOT-CODE_OR_QR-25D366?style=for-the-badge&logo=whatsapp&logoColor=white" alt="Pair Bot"/>
     </a>
   </p>
