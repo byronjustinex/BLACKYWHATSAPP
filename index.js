@@ -17,6 +17,22 @@ if (fs.existsSync(envPath)) {
   }
 }
 
+// Lightweight HTTP health server for cloud hosts (Render/Railway/Koyeb) that require an open PORT.
+if (process.env.PORT && Number(process.env.PORT) !== Number(process.env.PAIR_PORT || 0)) {
+  const http = require("http");
+  const port = Number(process.env.PORT);
+  http.createServer((req, res) => {
+    const p = (req.url || "/").split("?")[0];
+    if (p === "/health" || p === "/") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, bot: process.env.BOT_NAME || "BLACKY BOT", uptime: Math.floor(process.uptime()) }));
+      return;
+    }
+    res.writeHead(404);
+    res.end("Not found");
+  }).listen(port, "0.0.0.0", () => console.log("[health] listening on 0.0.0.0:" + port));
+}
+
 const { db, saveDb, getUser, getGroup, recordTrackPlay } = require("./lib/db");
 const { PLAYER_API, cleanTitle, searchTracks, downloadMedia, identifyAudioBuffer, getProxyStatus, FX_FILTERS } = require("./lib/downloader");
 const { startPresence } = require("./lib/presence");

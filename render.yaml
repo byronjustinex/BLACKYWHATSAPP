@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: blackywhatsapp-bot
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: SESSION_ID
+        sync: false
+      - key: OWNER_NUMBER
+        sync: false
+      - key: WORK_TYPE
+        value: private
+      - key: BOT_NAME
+        value: BLACKY BOT
+      - key: PREFIX
+        value: "."
+      - key: PREFIXES
+        value: ". ! /"
+      - key: BOT_LANG
+        value: en
+      - key: ANTI_DELETE
+        value: "false"
+      - key: ANTI_CALL
+        value: "false"

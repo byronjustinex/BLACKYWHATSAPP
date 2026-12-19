@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+auth
+node_modules
+.git
+.whisper_venv
+tmp
+*.bak*
