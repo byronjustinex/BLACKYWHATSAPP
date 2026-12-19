@@ -5,30 +5,87 @@ const os = require("os");
 const crypto = require("crypto");
 const pino = require("pino");
 const QRCode = require("qrcode");
-const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, DisconnectReason, Browsers } = require("@whiskeysockets/baileys");
+const {
+  default: makeWASocket,
+  useMultiFileAuthState,
+  fetchLatestBaileysVersion,
+  DisconnectReason,
+  Browsers,
+} = require("@whiskeysockets/baileys");
 const { encodeSessionFile } = require("../lib/session_id");
 
 const PORT = Number(process.env.PAIR_WEB_PORT || process.env.PORT || 3000);
 const HOST = process.env.PAIR_WEB_HOST || "127.0.0.1";
 const HTML = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
-const MAX_JOBS = 5, JOB_TTL = 180000, DONE_TTL = 120000;
+const MAX_JOBS = 5, JOB_TTL = 180000, DONE_TTL = 120000, MAX_RESTARTS = 3;
 const jobs = new Map();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function detachSock(sock) {
+  if (!sock) return;
+  try { sock.ev?.removeAllListeners?.("creds.update"); } catch (_) {}
+  try { sock.ev?.removeAllListeners?.("connection.update"); } catch (_) {}
+  try { sock.end?.(undefined); } catch (_) {}
+}
+
 function cleanup(id) {
   const j = jobs.get(id);
-  if (!j) return;
-  try { j.sock?.end?.(undefined); } catch (_) {}
-  try { fs.rmSync(j.dir, { recursive: true, force: true }); } catch (_) {}
+  if (!j || j.cleaned) return;
+  j.cleaned = true;
+  const sock = j.sock;
   j.sock = null;
+  detachSock(sock);
+  const dir = j.dir;
+  Promise.resolve(j.saveQueue)
+    .catch(() => {})
+    .finally(() => {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {}
+    });
 }
 
 function dropJob(id) { cleanup(id); jobs.delete(id); }
-const jsonRes = (res, code, data) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(data)); };
+
+const jsonRes = (res, code, data) => {
+  res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+  res.end(JSON.stringify(data));
+};
+
+function makeSafeSaveCreds(job, saveCreds) {
+  return () => {
+    if (job.cleaned || !fs.existsSync(job.dir)) return Promise.resolve();
+    job.saveQueue = job.saveQueue
+      .then(async () => {
+        if (job.cleaned || !fs.existsSync(job.dir)) return;
+        await saveCreds();
+      })
+      .catch((err) => {
+        if (err?.code !== "ENOENT") {
+          console.error(`[pair-web] saveCreds error (${job.id}):`, err?.message || err);
+        }
+      });
+    return job.saveQueue;
+  };
+}
+
+function failJob(job, message, err) {
+  if (job.state === "done" || job.cleaned) return;
+  if (err) {
+    console.error(`[pair-web] job ${job.id} error:`, message, err?.output?.statusCode ?? "", err?.message || err);
+  }
+  job.state = "error";
+  job.error = message;
+  cleanup(job.id);
+}
 
 async function runSocket(job) {
+  if (job.cleaned || job.state === "done" || job.state === "error" || !jobs.has(job.id)) return;
+
   const { state, saveCreds } = await useMultiFileAuthState(job.dir);
+  const safeSaveCreds = makeSafeSaveCreds(job, saveCreds);
+
   const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  if (job.cleaned || job.state === "done" || job.state === "error" || !jobs.has(job.id)) return;
+
   const sock = makeWASocket({
     ...(version ? { version } : {}),
     auth: state,
@@ -38,47 +95,81 @@ async function runSocket(job) {
     markOnlineOnConnect: false,
   });
   job.sock = sock;
-  sock.ev.on("creds.update", saveCreds);
+  sock.ev.on("creds.update", safeSaveCreds);
 
   sock.ev.on("connection.update", async ({ connection, lastDisconnect, qr }) => {
-    if (job.state === "done" || job.state === "error" || !jobs.has(job.id)) return;
+    if (job.cleaned || job.sock !== sock || job.state === "done" || job.state === "error" || !jobs.has(job.id)) return;
+
     if (qr) {
       if (job.mode === "code" && !job.codeRequested && !state.creds.registered) {
         job.codeRequested = true;
         try {
           const raw = await sock.requestPairingCode(job.phone);
+          if (job.cleaned || job.sock !== sock) return;
           job.code = raw.length === 8 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : raw;
           job.state = "code";
-        } catch (e) { job.state = "error"; job.error = e.message || "Pairing code failed"; cleanup(job.id); }
+        } catch (e) {
+          failJob(job, e?.message || "Pairing code failed", e);
+          return;
+        }
       } else if (job.mode === "qr") {
-        job.qrDataUrl = await QRCode.toDataURL(qr, { width: 280, margin: 1 });
-        job.state = "qr";
+        try {
+          job.qrDataUrl = await QRCode.toDataURL(qr, { width: 280, margin: 1 });
+          job.state = "qr";
+        } catch (e) {
+          console.error(`[pair-web] QR render error (${job.id}):`, e?.message || e);
+        }
       }
     }
+
     if (connection === "open") {
+      if (job.opened) return;
+      job.opened = true;
       try {
         await new Promise((r) => setTimeout(r, 1500));
-        await saveCreds();
+        if (job.cleaned || !jobs.has(job.id)) return;
+        await safeSaveCreds();
         const sid = encodeSessionFile(path.join(job.dir, "creds.json"));
-        const self = String(sock.user?.id || "").replace(/:\d+@/, "@");
-        if (self) {
-          await sock.sendMessage(self, { text: sid });
-          await sock.sendMessage(self, { text: "Keep this SESSION_ID private. Paste it as SESSION_ID in your .env file to start your bot." });
-        }
+
         job.sessionId = sid;
         job.state = "done";
-        setTimeout(() => cleanup(job.id), 1000);
         setTimeout(() => dropJob(job.id), DONE_TTL);
-      } catch (e) { job.state = "error"; job.error = e.message || "Failed to export session"; cleanup(job.id); }
+
+        const self = String(sock.user?.id || "").replace(/:\d+@/, "@");
+        if (self) {
+          try {
+            await sock.sendMessage(self, { text: sid });
+            await sock.sendMessage(self, {
+              text: "Keep this SESSION_ID private. Paste it as SESSION_ID in your .env file to start your bot.",
+            });
+          } catch (dmErr) {
+            console.error(`[pair-web] self-DM failed (${job.id}):`, dmErr?.output?.statusCode ?? "", dmErr?.message || dmErr);
+          }
+        }
+        setTimeout(() => cleanup(job.id), 1500);
+      } catch (e) {
+        failJob(job, e?.message || "Failed to export session", e);
+      }
+      return;
     }
+
     if (connection === "close") {
       const code = lastDisconnect?.error?.output?.statusCode;
+      const reason = lastDisconnect?.error?.message || "";
+      console.error(`[pair-web] close (${job.id}): code=${code ?? "unknown"} reason=${reason}`);
+
       if (code === DisconnectReason.restartRequired || code === 515) {
-        runSocket(job).catch((e) => { job.state = "error"; job.error = e.message; cleanup(job.id); });
+        job.restarts = (job.restarts || 0) + 1;
+        if (job.restarts > MAX_RESTARTS) {
+          failJob(job, "Too many restarts during pairing");
+          return;
+        }
+        job.sock = null;
+        detachSock(sock);
+        await safeSaveCreds();
+        runSocket(job).catch((e) => failJob(job, e?.message || "Failed to restart pairing socket", e));
       } else if (job.state !== "done") {
-        job.state = "error";
-        job.error = code === DisconnectReason.loggedOut ? "Logged out" : "Connection closed before pairing finished";
-        cleanup(job.id);
+        failJob(job, code === DisconnectReason.loggedOut ? "Logged out" : "Connection closed before pairing finished");
       }
     }
   });
@@ -111,9 +202,21 @@ const server = http.createServer((req, res) => {
         const id = crypto.randomUUID();
         const dir = path.join(os.tmpdir(), `blacky_pair_${id}`);
         fs.mkdirSync(dir, { recursive: true });
-        const job = { id, dir, mode, phone, state: "starting", ts: Date.now(), codeRequested: false };
+        const job = {
+          id,
+          dir,
+          mode,
+          phone,
+          state: "starting",
+          ts: Date.now(),
+          codeRequested: false,
+          cleaned: false,
+          opened: false,
+          restarts: 0,
+          saveQueue: Promise.resolve(),
+        };
         jobs.set(id, job);
-        runSocket(job).catch((e) => { job.state = "error"; job.error = e.message; cleanup(id); });
+        runSocket(job).catch((e) => failJob(job, e?.message || "Failed to start pairing", e));
         return jsonRes(res, 200, { jobId: id });
       } catch (_) { return jsonRes(res, 400, { error: "Invalid request" }); }
     });
