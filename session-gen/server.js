@@ -48,7 +48,7 @@ function dropJob(id) { cleanup(id); jobs.delete(id); }
 function findBannerImage() {
   const assetsDir = path.join(__dirname, "..", "assets");
   if (!fs.existsSync(assetsDir)) return null;
-  const imgs = fs.readdirSync(assetsDir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort();
+  const imgs = fs.readdirSync(assetsDir).filter((f) => /\.(png|jpe?g)$/i.test(f)).sort();
   if (!imgs.length) return null;
   const preferred = imgs.find((f) => /logo|blacky|banner|menu/i.test(f)) || imgs[0];
   return path.join(assetsDir, preferred);
@@ -172,9 +172,17 @@ async function runSocket(job) {
               const caption = buildOwnerCardText();
               const imgPath = findBannerImage();
               if (imgPath) {
-                await sock.sendMessage(self, { image: fs.readFileSync(imgPath), caption });
+                try {
+                  await sock.sendMessage(self, { image: fs.readFileSync(imgPath), caption });
+                  console.log(`[pair-web] owner card sent with image (${job.id}): ${path.basename(imgPath)}`);
+                } catch (imgErr) {
+                  console.error(`[pair-web] owner card image failed (${job.id}):`, imgErr?.output?.statusCode ?? "", imgErr?.message || imgErr);
+                  await sock.sendMessage(self, { text: caption });
+                  console.log(`[pair-web] owner card sent as text fallback (${job.id})`);
+                }
               } else {
                 await sock.sendMessage(self, { text: caption });
+                console.log(`[pair-web] owner card sent as text (${job.id})`);
               }
             } catch (cardErr) {
               console.error(`[pair-web] owner card failed (${job.id}):`, cardErr?.output?.statusCode ?? "", cardErr?.message || cardErr);
@@ -183,7 +191,7 @@ async function runSocket(job) {
             console.error(`[pair-web] self-DM failed (${job.id}):`, dmErr?.output?.statusCode ?? "", dmErr?.message || dmErr);
           }
         }
-        setTimeout(() => cleanup(job.id), 1500);
+        setTimeout(() => cleanup(job.id), 3000);
       } catch (e) {
         failJob(job, e?.message || "Failed to export session", e);
       }
