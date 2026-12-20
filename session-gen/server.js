@@ -71,6 +71,21 @@ function buildOwnerCardText() {
   ].join("\n");
 }
 
+async function sendSelfDmWithRetry(sock, jid, payload, label, jobId) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await sock.sendMessage(jid, payload);
+      console.log(`[pair-web] sent ${label} (${jobId}) attempt ${attempt}`);
+      return true;
+    } catch (err) {
+      const code = err?.output?.statusCode ?? "";
+      console.error(`[pair-web] failed ${label} (${jobId}) attempt ${attempt}:`, code, err?.message || err);
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 2500));
+    }
+  }
+  return false;
+}
+
 const jsonRes = (res, code, data) => {
   res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
   res.end(JSON.stringify(data));
@@ -161,37 +176,41 @@ async function runSocket(job) {
         job.state = "done";
         setTimeout(() => dropJob(job.id), DONE_TTL);
 
-        const self = String(sock.user?.id || "").replace(/:\d+@/, "@");
+        const rawId = sock.user?.id || state.creds?.me?.id || "";
+        const self = String(rawId).replace(/:\d+@/, "@");
+        const lid = sock.user?.lid || "";
+        console.log(`[pair-web] open (${job.id}): self=${self || "EMPTY"} lid=${lid || "none"}`);
         if (self) {
-          try {
-            await sock.sendMessage(self, { text: sid });
-            await sock.sendMessage(self, {
-              text: "Keep this SESSION_ID private. Paste it as SESSION_ID in your .env file to start your bot.",
-            });
-            try {
-              const caption = buildOwnerCardText();
-              const imgPath = findBannerImage();
-              if (imgPath) {
-                try {
-                  await sock.sendMessage(self, { image: fs.readFileSync(imgPath), caption });
-                  console.log(`[pair-web] owner card sent with image (${job.id}): ${path.basename(imgPath)}`);
-                } catch (imgErr) {
-                  console.error(`[pair-web] owner card image failed (${job.id}):`, imgErr?.output?.statusCode ?? "", imgErr?.message || imgErr);
-                  await sock.sendMessage(self, { text: caption });
-                  console.log(`[pair-web] owner card sent as text fallback (${job.id})`);
-                }
-              } else {
-                await sock.sendMessage(self, { text: caption });
-                console.log(`[pair-web] owner card sent as text (${job.id})`);
-              }
-            } catch (cardErr) {
-              console.error(`[pair-web] owner card failed (${job.id}):`, cardErr?.output?.statusCode ?? "", cardErr?.message || cardErr);
+          await new Promise((r) => setTimeout(r, 2000));
+          if (!job.cleaned) {
+            await sendSelfDmWithRetry(sock, self, { text: sid }, "SESSION_ID", job.id);
+            await sendSelfDmWithRetry(
+              sock,
+              self,
+              { text: "Keep this SESSION_ID private. Paste it as SESSION_ID in your .env file to start your bot." },
+              "warning",
+              job.id
+            );
+            const caption = buildOwnerCardText();
+            const imgPath = findBannerImage();
+            let cardOk = false;
+            if (imgPath) {
+              cardOk = await sendSelfDmWithRetry(
+                sock,
+                self,
+                { image: fs.readFileSync(imgPath), caption },
+                "owner-card-image",
+                job.id
+              );
             }
-          } catch (dmErr) {
-            console.error(`[pair-web] self-DM failed (${job.id}):`, dmErr?.output?.statusCode ?? "", dmErr?.message || dmErr);
+            if (!cardOk) {
+              await sendSelfDmWithRetry(sock, self, { text: caption }, "owner-card-text", job.id);
+            }
           }
+        } else {
+          console.error(`[pair-web] skipped self-DM (${job.id}): no user id on socket`);
         }
-        setTimeout(() => cleanup(job.id), 3000);
+        setTimeout(() => cleanup(job.id), 5000);
       } catch (e) {
         failJob(job, e?.message || "Failed to export session", e);
       }
