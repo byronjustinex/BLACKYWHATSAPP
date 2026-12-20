@@ -71,3 +71,12 @@ pm2 start ecosystem.config.js && pm2 save && pm2 startup
 | `COOLDOWN_MS` | `2000` | Per-user command cooldown in public mode |
 | `PAIR_PORT` / `PAIR_TOKEN` | blank | Built-in `pair.html` server |
 | `PAIR_WEB_HOST` / `PAIR_WEB_PORT` | `127.0.0.1` / `3000` | Standalone `session-gen/server.js` bind address |
+
+## One-Click Deploy on Render (Free Tier)
+
+1. Click **Pair Bot** above (or open https://blackywhatsapp.onrender.com) and copy your `BLACKY~...` `SESSION_ID`.
+2. Click the button below, enter your `SESSION_ID` and `OWNER_NUMBER` (country code digits only), and deploy.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/byronjustinex/BLACKYWHATSAPP)
+
+> **Note:** Render Free sleeps after ~15 minutes without HTTP traffic and uses temporary disk storage. Point a free uptime monitor at `https://your-service.onrender.com/health` every 5–10 minutes to stay awake, and keep `SESSION_ID` set so restarts stay logged in.
