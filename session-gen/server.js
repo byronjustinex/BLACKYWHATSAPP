@@ -79,7 +79,7 @@ async function sendSelfDmWithRetry(sock, jid, payload, label, jobId) {
       return true;
     } catch (err) {
       const code = err?.output?.statusCode ?? "";
-      console.error(`[pair-web] failed ${label} (${jobId}) attempt ${attempt}:`, code, err?.message || err);
+      const stackTop = (err?.stack || "").split("\n").slice(0, 6).join(" | "); console.error(`[pair-web] failed ${label} (${jobId}) attempt ${attempt}:`, { status: code, data: err?.data, msg: err?.message, stack: stackTop });
       if (attempt < 2) await new Promise((r) => setTimeout(r, 2500));
     }
   }
@@ -130,7 +130,7 @@ async function runSocket(job) {
   const sock = makeWASocket({
     ...(version ? { version } : {}),
     auth: state,
-    logger: pino({ level: "silent" }),
+    logger: pino({ level: "warn" }),
     browser: Browsers.ubuntu("Chrome"),
     printQRInTerminal: false,
     markOnlineOnConnect: false,
@@ -178,8 +178,8 @@ async function runSocket(job) {
 
         const rawId = sock.user?.id || state.creds?.me?.id || "";
         const self = String(rawId).replace(/:\d+@/, "@");
-        const lid = sock.user?.lid || "";
-        console.log(`[pair-web] open (${job.id}): self=${self || "EMPTY"} lid=${lid || "none"}`);
+        const lid = sock.user?.lid || state.creds?.me?.lid || "";
+        console.log(`[pair-web] open (${job.id}): self=${self || "EMPTY"} lid=${lid || "none"} ver=${JSON.stringify(version)} meKeys=${Object.keys(sock.user || {}).join(",")}`);
         if (self) {
           await new Promise((r) => setTimeout(r, 2000));
           if (!job.cleaned) {
