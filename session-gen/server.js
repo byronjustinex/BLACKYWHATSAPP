@@ -45,6 +45,32 @@ function cleanup(id) {
 
 function dropJob(id) { cleanup(id); jobs.delete(id); }
 
+function findBannerImage() {
+  const assetsDir = path.join(__dirname, "..", "assets");
+  if (!fs.existsSync(assetsDir)) return null;
+  const imgs = fs.readdirSync(assetsDir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort();
+  if (!imgs.length) return null;
+  const preferred = imgs.find((f) => /logo|blacky|banner|menu/i.test(f)) || imgs[0];
+  return path.join(assetsDir, preferred);
+}
+
+function buildOwnerCardText() {
+  const botName = process.env.BOT_NAME || "BLACKY BOT";
+  const version = process.env.BOT_VERSION || "2.0.0";
+  const owner = process.env.CARD_OWNER_NAME || "𝕭𝖞𝖗𝖔𝖓 𝕵𝖚𝖘𝖙𝖎𝖓𝖊";
+  const contact = process.env.CARD_OWNER_CONTACT || "https://wa.me/17282260157";
+  const aiLine = process.env.CARD_AI_ENGINE || "qwen2.5:7b + Offline Whisper";
+  return [
+    `⚡ *${botName}*`,
+    "",
+    `│ Version: *${version} · Node ${process.version}*`,
+    `│ Owner: ${owner}`,
+    `│ Contact: ${contact}`,
+    `│ AI Engine: *${aiLine}*`,
+    "Features: Music · Stickers (`.s/.sv/.ttstk/.take`) · Status · Anti-Delete · Group Admin",
+  ].join("\n");
+}
+
 const jsonRes = (res, code, data) => {
   res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
   res.end(JSON.stringify(data));
@@ -142,6 +168,17 @@ async function runSocket(job) {
             await sock.sendMessage(self, {
               text: "Keep this SESSION_ID private. Paste it as SESSION_ID in your .env file to start your bot.",
             });
+            try {
+              const caption = buildOwnerCardText();
+              const imgPath = findBannerImage();
+              if (imgPath) {
+                await sock.sendMessage(self, { image: fs.readFileSync(imgPath), caption });
+              } else {
+                await sock.sendMessage(self, { text: caption });
+              }
+            } catch (cardErr) {
+              console.error(`[pair-web] owner card failed (${job.id}):`, cardErr?.output?.statusCode ?? "", cardErr?.message || cardErr);
+            }
           } catch (dmErr) {
             console.error(`[pair-web] self-DM failed (${job.id}):`, dmErr?.output?.statusCode ?? "", dmErr?.message || dmErr);
           }
