@@ -454,6 +454,12 @@ async function startBot() {
         }
 
         const usedPrefix = PREFIXES.find((p) => text.startsWith(p));
+        if (!usedPrefix && text) {
+          try {
+            if (await require("./plugins/wordchain").handleCasual({ text, jid, msg, reply })) continue;
+            if (await require("./plugins/hangman").handleCasual({ text, jid, msg, reply })) continue;
+          } catch (e) { console.error("[wc casual err]", e.message); }
+        }
         try {
           const _pSender = isGroup ? (msg.key.participantAlt || msg.key.participant || jid) : (msg.key.remoteJidAlt || jid);
           if (await require("./lib/passive").onMessagePassive(sock, msg, { jid, sender: _pSender, isPriv, text, isCmd: Boolean(usedPrefix), trackSent })) continue;
