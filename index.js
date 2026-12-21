@@ -457,6 +457,7 @@ async function startBot() {
         if (isGroup && !msg.key.fromMe) {
           try {
             if (await require("./plugins/antispam").checkSpam({ sock, msg, jid, text })) continue;
+            if (await require("./plugins/rose").onGroupMessage({ sock, msg, jid, text })) continue;
           } catch (e) { console.error("[antispam err]", e.message); }
         }
         if (!usedPrefix && text) {
