@@ -469,6 +469,7 @@ async function startBot() {
           try {
             if (await require("./plugins/wordchain").handleCasual({ text, jid, msg, reply })) continue;
             if (await require("./plugins/hangman").handleCasual({ text, jid, msg, reply })) continue;
+            if (await require("./plugins/wordgames").handleCasual({ text, jid, msg, reply })) continue;
           } catch (e) { console.error("[wc casual err]", e.message); }
         }
         try {
