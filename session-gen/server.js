@@ -126,6 +126,59 @@ function failJob(job, message, err) {
   cleanup(job.id);
 }
 
+async function withTimeout(promise, ms, label) {
+  let t;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, rej) => { t = setTimeout(() => rej(new Error(label || "timeout")), ms); }),
+    ]);
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function resolveWaVersion(baileysPkg) {
+  const fallback = [2, 3000, 1033846690];
+  const candidates = [{ ver: fallback, src: "fallback", latest: false }];
+  const add = (ver, src, latest) => {
+    if (Array.isArray(ver) && ver.length === 3 && ver.every((n) => Number.isFinite(Number(n)))) {
+      candidates.push({ ver: ver.map(Number), src, latest: Boolean(latest) });
+    }
+  };
+  if (typeof baileysPkg.fetchLatestWaWebVersion === "function") {
+    try {
+      const r = await withTimeout(baileysPkg.fetchLatestWaWebVersion({}), 6000, "waWeb timeout");
+      if (r?.version) add(r.version, "waWeb", r.isLatest !== false && !r.error);
+      if (r?.error) console.warn("[pair-web] waWeb fetch err:", r.error?.message || r.error);
+    } catch (e) { console.warn("[pair-web] waWeb fetch err:", e?.message || e); }
+  }
+  try {
+    const r = await withTimeout(fetchLatestBaileysVersion(), 6000, "baileysVer timeout");
+    if (r?.version) add(r.version, "baileys", r.isLatest !== false && !r.error);
+    if (r?.error) console.warn("[pair-web] baileysVer err:", r.error?.message || r.error);
+  } catch (e) { console.warn("[pair-web] baileysVer err:", e?.message || e); }
+  if (typeof fetch === "function") {
+    try {
+      const res = await fetch("https://web.whatsapp.com/sw.js", {
+        headers: { "User-Agent": "Mozilla/5.0" },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (res.ok) {
+        const txt = await res.text();
+        const m = txt.match(/client_revision\\?"?\s*[:=]\s*(\d{7,12})/);
+        if (m) add([2, 3000, Number(m[1])], "sw.js", true);
+      }
+    } catch (e) { console.warn("[pair-web] sw.js err:", e?.message || e); }
+  }
+  const verified = candidates.filter((c) => c.latest);
+  const pool = verified.length ? verified : candidates;
+  pool.sort((a, b) => b.ver[0] - a.ver[0] || b.ver[1] - a.ver[1] || b.ver[2] - a.ver[2]);
+  const best = pool[0];
+  console.log(`[pair-web] WA version=${best.ver.join(".")} src=${best.src} verified=${best.latest} candidates=${candidates.map((c) => `${c.src}:${c.ver[2]}${c.latest ? "*" : ""}`).join(",")}`);
+  return best.ver;
+}
+
 async function runSocket(job) {
   if (job.cleaned || job.state === "done" || job.state === "error" || !jobs.has(job.id)) return;
 
@@ -150,13 +203,8 @@ async function runSocket(job) {
   );
   let baileysVer = "unknown";
   try { baileysVer = require("@whiskeysockets/baileys/package.json").version; } catch (_) {}
-  let version = [2, 3000, 1033846690];
-  try {
-    const r = typeof baileysPkg.fetchLatestWaWebVersion === "function"
-      ? await baileysPkg.fetchLatestWaWebVersion({})
-      : await fetchLatestBaileysVersion();
-    if (r?.version) version = r.version;
-  } catch (_) {}
+  const version = await resolveWaVersion(baileysPkg);
+  job.waVersion = version.join(".");
   if (job.cleaned || job.state === "done" || job.state === "error" || !jobs.has(job.id)) return;
 
   const sock = makeWASocket({
@@ -289,7 +337,9 @@ async function runSocket(job) {
         await safeSaveCreds();
         runSocket(job).catch((e) => failJob(job, e?.message || "Failed to restart pairing socket", e));
       } else if (job.state !== "done") {
-        failJob(job, code === DisconnectReason.loggedOut ? "Logged out" : "Connection closed before pairing finished");
+        const verTag = job.waVersion ? ` · ver=${job.waVersion}` : "";
+        const errDetail = `code=${code ?? "unknown"}${reason ? ` · ${reason}` : ""}${verTag}`;
+        failJob(job, code === DisconnectReason.loggedOut ? `Logged out (${errDetail})` : `Connection closed before pairing finished (${errDetail})`);
       }
     }
   });

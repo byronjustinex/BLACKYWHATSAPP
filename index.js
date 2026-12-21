@@ -111,18 +111,58 @@ process.on("uncaughtException", (err) => {
   if (!keep) process.exit(1);
 });
 
+async function resolveWaVersion(baileysMod, fetchFallback) {
+  const fallback = [2, 3000, 1033846690];
+  const candidates = [{ ver: fallback, src: "fallback", latest: false }];
+  const withTimeout = (prom, ms, label) => {
+    let t;
+    return Promise.race([
+      prom,
+      new Promise((_, rej) => { t = setTimeout(() => rej(new Error(label)), ms); }),
+    ]).finally(() => clearTimeout(t));
+  };
+  const add = (ver, src, latest) => {
+    if (Array.isArray(ver) && ver.length === 3 && ver.every((n) => Number.isFinite(Number(n)))) {
+      candidates.push({ ver: ver.map(Number), src, latest: Boolean(latest) });
+    }
+  };
+  if (typeof baileysMod.fetchLatestWaWebVersion === "function") {
+    try {
+      const r = await withTimeout(baileysMod.fetchLatestWaWebVersion({}), 6000, "waWeb timeout");
+      if (r?.version) add(r.version, "waWeb", r.isLatest !== false && !r.error);
+      if (r?.error) console.warn("[WA] waWeb fetch err:", r.error?.message || r.error);
+    } catch (e) { console.warn("[WA] waWeb fetch err:", e?.message || e); }
+  }
+  try {
+    const r = await withTimeout(fetchFallback(), 6000, "baileysVer timeout");
+    if (r?.version) add(r.version, "baileys", r.isLatest !== false && !r.error);
+    if (r?.error) console.warn("[WA] baileysVer fetch err:", r.error?.message || r.error);
+  } catch (e) { console.warn("[WA] baileysVer fetch err:", e?.message || e); }
+  if (typeof fetch === "function") {
+    try {
+      const res = await fetch("https://web.whatsapp.com/sw.js", {
+        headers: { "User-Agent": "Mozilla/5.0" },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (res.ok) {
+        const txt = await res.text();
+        const m = txt.match(/client_revision\\?"?\s*[:=]\s*(\d{7,12})/);
+        if (m) add([2, 3000, Number(m[1])], "sw.js", true);
+      }
+    } catch (e) { console.warn("[WA] sw.js err:", e?.message || e); }
+  }
+  const verified = candidates.filter((c) => c.latest);
+  const pool = verified.length ? verified : candidates;
+  pool.sort((a, b) => b.ver[0] - a.ver[0] || b.ver[1] - a.ver[1] || b.ver[2] - a.ver[2]);
+  const best = pool[0];
+  console.log(`[WA] version=${best.ver.join(".")} src=${best.src} verified=${best.latest} candidates=${candidates.map((c) => `${c.src}:${c.ver[2]}${c.latest ? "*" : ""}`).join(",")}`);
+  return best.ver;
+}
+
 async function startBot() {
   try { require("./lib/session_id").restoreSessionFromEnv(path.join(__dirname, "auth")); } catch (e) { console.error("[session] restore err:", e.message); }
   const { state, saveCreds } = await useMultiFileAuthState(path.join(__dirname, "auth"));
-  let version = [2, 3000, 1033846690];
-  try {
-    const fetchVer = () => (typeof baileys.fetchLatestWaWebVersion === "function" ? baileys.fetchLatestWaWebVersion({}) : fetchLatestBaileysVersion());
-    const r = await Promise.race([fetchVer(), new Promise((_, rej) => setTimeout(() => rej(new Error("version fetch timeout")), 6000))]);
-    if (r?.version) version = r.version;
-    console.log("[WA] using version", version.join("."));
-  } catch (e) {
-    console.warn("[WA] version fetch failed (" + (e?.message || e) + "), fallback", version.join("."));
-  }
+  const version = await resolveWaVersion(baileys, fetchLatestBaileysVersion);
 
   const sock = makeWASocket({
     version, logger,

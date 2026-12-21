@@ -1,36 +1,261 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BLACKY BOT Pair</title>
-<style>
-body{margin:0;background:#0c0c0c;color:#f3f3f3;font-family:system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px}
-.card{width:100%;max-width:400px;background:#161616;border:1px solid #2b2b2b;border-radius:14px;padding:22px;text-align:center}
-h2{margin:0 0 6px}.sub{color:#aaa;font-size:13px;margin:0 0 16px}
-.tabs{display:flex;gap:8px;margin-bottom:14px}.tabs button{flex:1;padding:10px;border-radius:8px;border:1px solid #333;background:#222;color:#eee;cursor:pointer}
-.tabs button.on{background:#fff;color:#000;font-weight:700}
-input,textarea{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #333;background:#0f0f0f;color:#fff;margin-bottom:10px}
-.go{width:100%;padding:11px;border-radius:8px;border:0;background:#25d366;color:#000;font-weight:700;cursor:pointer}
-.code{font-size:28px;letter-spacing:4px;font-weight:800;margin:14px 0;background:#0f0f0f;padding:12px;border-radius:10px;border:1px dashed #25d366}
-img{border-radius:10px;background:#fff;padding:6px;max-width:260px;margin:10px auto}
-.warn{font-size:12px;color:#f5b041;margin-top:10px}#msg{font-size:13px;color:#ccc;margin-top:10px;word-break:break-word}
-</style></head><body><div class="card">
-<h2>BLACKY BOT</h2><p class="sub">Link WhatsApp via Pairing Code or QR Code</p>
-<div class="tabs"><button id="tCode" class="on" onclick="setMode('code')">Pair Code</button><button id="tQr" onclick="setMode('qr')">QR Code</button></div>
-<input id="phone" placeholder="Phone w/ country code (e.g. 254712345678)">
-<button class="go" onclick="start()">Generate</button>
-<div id="out"></div><div id="msg"></div>
-<p class="warn">Never share your SESSION_ID — it grants access to your WhatsApp.</p>
-</div><script>
-let mode='code',timer=null;
-function setMode(m){mode=m;tCode.className=m==='code'?'on':'';tQr.className=m==='qr'?'on':'';phone.style.display=m==='code'?'block':'none';out.textContent='';msg.textContent='';clearInterval(timer);}
-async function start(){
-  clearInterval(timer);out.textContent='';msg.textContent='Connecting to WhatsApp...';
-  const r=await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode,phone:phone.value})});
-  const d=await r.json();if(!r.ok){msg.textContent=d.error||'Failed';return;}
-  timer=setInterval(async()=>{
-    const sr=await fetch('/api/status?id='+encodeURIComponent(d.jobId));const s=await sr.json();
-    if(s.state==='code'){msg.textContent='WhatsApp → Linked Devices → Link with phone number:';out.innerHTML='';const c=document.createElement('div');c.className='code';c.textContent=s.code;out.appendChild(c);}
-    else if(s.state==='qr'){msg.textContent='Scan this QR in WhatsApp → Linked Devices:';out.innerHTML='';const im=document.createElement('img');im.src=s.qrDataUrl;out.appendChild(im);}
-    else if(s.state==='done'){clearInterval(timer);msg.textContent='Paired! Also sent to your Message Yourself DM.';out.innerHTML='';const ta=document.createElement('textarea');ta.rows=5;ta.readOnly=true;ta.value=s.sessionId;const cp=document.createElement('button');cp.className='go';cp.textContent='Copy SESSION_ID';cp.onclick=()=>navigator.clipboard.writeText(s.sessionId);out.append(ta,cp);}
-    else if(s.state==='error'||s.state==='expired'){clearInterval(timer);msg.textContent=s.error||'Expired';}
-  },2000);
-}
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>BLACKY BOT Pair</title>
+  <style>
+    body{margin:0;background:#0c0c0c;color:#f3f3f3;font-family:system-ui,-apple-system,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px}
+    .card{width:100%;max-width:410px;background:#161616;border:1px solid #2b2b2b;border-radius:14px;padding:22px;text-align:center;box-sizing:border-box}
+    h2{margin:0 0 6px}
+    .sub{color:#aaa;font-size:13px;margin:0 0 16px;line-height:1.4}
+    .tabs{display:flex;gap:8px;margin-bottom:14px}
+    .tabs button{flex:1;padding:10px;border-radius:8px;border:1px solid #333;background:#222;color:#eee;cursor:pointer;font-size:14px}
+    .tabs button.on{background:#fff;color:#000;font-weight:700}
+    .phone-row{display:flex;gap:8px;margin-bottom:10px}
+    select,input,textarea{box-sizing:border-box;padding:11px;border-radius:8px;border:1px solid #333;background:#0f0f0f;color:#fff;font-size:14px}
+    select{width:108px;flex-shrink:0}
+    input{flex:1;min-width:0;width:100%}
+    textarea{width:100%;margin-bottom:10px;font-family:monospace;font-size:12px}
+    .btn{display:block;width:100%;box-sizing:border-box;padding:11px;border-radius:8px;border:0;font-weight:700;cursor:pointer;font-size:14px;text-decoration:none;margin-top:8px}
+    .go{background:#25d366;color:#052e16}
+    .go:disabled{opacity:.6;cursor:not-allowed}
+    .alt{background:#262626;color:#f3f3f3;border:1px solid #383838}
+    .code{font-family:ui-monospace,monospace;font-size:28px;letter-spacing:4px;font-weight:800;margin:14px 0 8px;background:#0f0f0f;color:#4ade80;padding:13px;border-radius:10px;border:1px dashed #25d366;user-select:all}
+    img{display:block;border-radius:10px;background:#fff;padding:6px;max-width:260px;margin:10px auto}
+    .steps{text-align:left;background:#101010;border:1px solid #262626;border-radius:10px;padding:10px 12px;margin:10px 0 4px;font-size:12px;color:#cfcfcf;line-height:1.5}
+    .warn{font-size:12px;color:#f5b041;margin:14px 0 0}
+    #msg{font-size:13px;color:#ccc;margin-top:10px;word-break:break-word;line-height:1.4}
+    #msg.err{color:#f87171}
+    #msg.ok{color:#4ade80}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>BLACKY BOT</h2>
+    <p class="sub">Enter your WhatsApp number to trigger the link notification on your phone, or scan a QR code.</p>
+    <div class="tabs">
+      <button id="tCode" class="on" type="button" onclick="setMode('code')">Pair Code</button>
+      <button id="tQr" type="button" onclick="setMode('qr')">QR Code</button>
+    </div>
+    <div id="phoneRow" class="phone-row">
+      <select id="cc" aria-label="Country code">
+        <option value="254">+254 KE</option>
+        <option value="255">+255 TZ</option>
+        <option value="256">+256 UG</option>
+        <option value="234">+234 NG</option>
+        <option value="27">+27 ZA</option>
+        <option value="44">+44 UK</option>
+        <option value="1">+1 US/CA</option>
+        <option value="91">+91 IN</option>
+        <option value="">Other</option>
+      </select>
+      <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0700 750 063" />
+    </div>
+    <button id="goBtn" class="btn go" type="button" onclick="start()">Send Link Prompt</button>
+    <div id="out"></div>
+    <div id="msg"></div>
+    <p class="warn">Never share your SESSION_ID — it grants access to your WhatsApp.</p>
+  </div>
+  <script>
+    const tCode = document.getElementById("tCode");
+    const tQr = document.getElementById("tQr");
+    const phoneRow = document.getElementById("phoneRow");
+    const ccEl = document.getElementById("cc");
+    const phoneEl = document.getElementById("phone");
+    const goBtn = document.getElementById("goBtn");
+    const out = document.getElementById("out");
+    const msg = document.getElementById("msg");
+
+    let mode = "code", timer = null, renderedKey = "", inFlight = false;
+
+    function setMsg(text, cls) {
+      msg.textContent = text || "";
+      msg.className = cls || "";
+    }
+
+    function normalizePhone(raw, cc) {
+      const trimmed = String(raw || "").trim();
+      if (!trimmed) return "";
+      let digits = trimmed.replace(/\D/g, "");
+      if (trimmed.startsWith("+")) return digits;
+      if (trimmed.startsWith("00")) return digits.slice(2);
+      digits = digits.replace(/^0+/, "");
+      if (cc && !digits.startsWith(cc) && digits.length <= 10) digits = cc + digits;
+      return digits;
+    }
+
+    function stopPoll() {
+      if (timer) clearInterval(timer);
+      timer = null;
+      inFlight = false;
+    }
+
+    function setMode(m) {
+      mode = m;
+      tCode.className = m === "code" ? "on" : "";
+      tQr.className = m === "qr" ? "on" : "";
+      phoneRow.style.display = m === "code" ? "flex" : "none";
+      goBtn.disabled = false;
+      goBtn.textContent = m === "code" ? "Send Link Prompt" : "Generate QR Code";
+      renderedKey = "";
+      out.textContent = "";
+      setMsg("");
+      stopPoll();
+    }
+
+    async function copyText(text, btn, labelEl) {
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } catch (_) {
+        const tmp = document.createElement("textarea");
+        tmp.value = text;
+        tmp.style.position = "fixed";
+        tmp.style.opacity = "0";
+        document.body.appendChild(tmp);
+        tmp.select();
+        try { ok = document.execCommand("copy"); } catch (_) {}
+        document.body.removeChild(tmp);
+      }
+      if (btn) {
+        const prev = btn.dataset.label || btn.textContent;
+        btn.dataset.label = prev;
+        btn.textContent = ok ? "Copied!" : "Copy manually";
+        setTimeout(() => { btn.textContent = prev; }, 2000);
+      }
+      if (labelEl) {
+        labelEl.textContent = ok
+          ? "Code copied! Tap the WhatsApp notification banner on your phone to enter it."
+          : "Tap Copy Code below, then enter it inside WhatsApp.";
+      }
+      return ok;
+    }
+
+    function renderCode(rawCode) {
+      const clean = String(rawCode || "").replace(/-/g, "");
+      const pretty = clean.length === 8 ? clean.slice(0, 4) + "-" + clean.slice(4) : clean;
+      out.textContent = "";
+
+      const codeBox = document.createElement("div");
+      codeBox.className = "code";
+      codeBox.textContent = pretty;
+
+      const copyBtn = document.createElement("button");
+      copyBtn.className = "btn alt";
+      copyBtn.type = "button";
+      copyBtn.textContent = "Copy Code";
+      copyBtn.onclick = () => copyText(clean, copyBtn, msg);
+
+      const waLink = document.createElement("a");
+      waLink.className = "btn alt";
+      waLink.href = "whatsapp://";
+      waLink.textContent = "Open WhatsApp";
+
+      const steps = document.createElement("div");
+      steps.className = "steps";
+      steps.textContent = "1. Tap the WhatsApp notification: \"Enter code to link new device\" and paste the code.  2. No notification? Open WhatsApp → Linked devices → Link a device → Link with phone number instead.";
+
+      out.append(codeBox, copyBtn, waLink, steps);
+      copyText(clean, null, msg);
+      msg.className = "ok";
+    }
+
+    function renderDone(sessionId) {
+      out.textContent = "";
+      const ta = document.createElement("textarea");
+      ta.rows = 5;
+      ta.readOnly = true;
+      ta.value = sessionId || "";
+      const cp = document.createElement("button");
+      cp.className = "btn go";
+      cp.type = "button";
+      cp.textContent = "Copy SESSION_ID";
+      cp.onclick = () => copyText(ta.value, cp, null);
+      out.append(ta, cp);
+      setMsg("Paired! Also sent to your Message Yourself DM.", "ok");
+    }
+
+    async function start() {
+      stopPoll();
+      renderedKey = "";
+      out.textContent = "";
+      let normalized = "";
+      if (mode === "code") {
+        normalized = normalizePhone(phoneEl.value, ccEl.value);
+        if (normalized.length < 7 || normalized.length > 15 || normalized.startsWith("0")) {
+          setMsg("Enter a valid WhatsApp number with country code.", "err");
+          return;
+        }
+      }
+      goBtn.disabled = true;
+      goBtn.textContent = "Connecting...";
+      setMsg("Connecting to WhatsApp...");
+      try {
+        const r = await fetch("/api/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode, phone: normalized }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.jobId) {
+          goBtn.disabled = false;
+          goBtn.textContent = mode === "code" ? "Send Link Prompt" : "Generate QR Code";
+          setMsg(d.error || "Failed to start pairing.", "err");
+          return;
+        }
+        timer = setInterval(async () => {
+          if (inFlight) return;
+          inFlight = true;
+          try {
+            const sr = await fetch("/api/status?id=" + encodeURIComponent(d.jobId));
+            const s = await sr.json().catch(() => ({}));
+            if (s.state === "code" && s.code) {
+              const key = "code:" + s.code;
+              if (renderedKey !== key) {
+                renderedKey = key;
+                renderCode(s.code);
+              }
+            } else if (s.state === "qr" && s.qrDataUrl) {
+              const key = "qr:" + s.qrDataUrl;
+              if (renderedKey !== key) {
+                renderedKey = key;
+                out.textContent = "";
+                const im = document.createElement("img");
+                im.src = s.qrDataUrl;
+                out.appendChild(im);
+                setMsg("Scan this QR in WhatsApp → Linked devices → Link a device.");
+              }
+            } else if (s.state === "done") {
+              stopPoll();
+              goBtn.disabled = false;
+              goBtn.textContent = mode === "code" ? "Send Link Prompt" : "Generate QR Code";
+              if (renderedKey !== "done") {
+                renderedKey = "done";
+                renderDone(s.sessionId);
+              }
+            } else if (s.state === "error" || s.state === "expired" || !sr.ok) {
+              stopPoll();
+              goBtn.disabled = false;
+              goBtn.textContent = mode === "code" ? "Send Link Prompt" : "Generate QR Code";
+              setMsg(s.error || "Pairing session expired.", "err");
+            }
+          } catch (_) {
+          } finally {
+            inFlight = false;
+          }
+        }, 1500);
+      } catch (e) {
+        goBtn.disabled = false;
+        goBtn.textContent = mode === "code" ? "Send Link Prompt" : "Generate QR Code";
+        setMsg(e.message || "Network error.", "err");
+      }
+    }
+
+    phoneEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") start();
+    });
+  </script>
+</body>
+</html>
