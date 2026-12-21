@@ -454,6 +454,11 @@ async function startBot() {
         }
 
         const usedPrefix = PREFIXES.find((p) => text.startsWith(p));
+        if (isGroup && !msg.key.fromMe) {
+          try {
+            if (await require("./plugins/antispam").checkSpam({ sock, msg, jid, text })) continue;
+          } catch (e) { console.error("[antispam err]", e.message); }
+        }
         if (!usedPrefix && text) {
           try {
             if (await require("./plugins/wordchain").handleCasual({ text, jid, msg, reply })) continue;
