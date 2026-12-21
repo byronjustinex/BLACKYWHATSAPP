@@ -310,12 +310,33 @@ async function startBot() {
         if (isAppend) continue;
         const jid = msg.key.remoteJid;
         const isGroup = jid.endsWith("@g.us");
-        const senderJid = isGroup ? msg.key.participant || jid : jid;
-        const senderDigits = senderJid.replace(/\D/g, "");
+        const rawSenderJid = isGroup ? msg.key.participant || jid : jid;
+        const senderJid = isGroup
+          ? (msg.key.participantAlt || msg.key.participantPn || msg.key.participant || jid)
+          : (msg.key.remoteJidAlt || msg.key.senderPn || jid);
+        const stripDev = (v) => String(v || "")
+          .split("@")[0].split(":")[0].replace(/\D/g, "");
+        const senderDigits = stripDev(senderJid);
+        const rawSenderDigits = stripDev(rawSenderJid);
         const numericUid = senderDigits.slice(-12) || "1001";
         const pushName = msg.pushName || numericUid;
-        const isPriv = isOwnerOrSudo(msg, senderDigits) || isSudo(senderDigits) || Boolean(msg.key.fromMe);
-        if (!isPriv && !checkWorkMode(jid)) continue;
+        const isPriv = Boolean(msg.key.fromMe)
+          || isOwnerOrSudo(msg, senderDigits) || isSudo(senderDigits)
+          || (rawSenderDigits !== senderDigits && (
+            isOwnerOrSudo(msg, rawSenderDigits) || isSudo(rawSenderDigits)
+          ));
+        if (!isPriv && !checkWorkMode(jid)) {
+          const _t = getText(msg);
+          if (_t && PREFIXES.some((p) => _t.startsWith(p))) {
+            console.log("[auth-skip]", {
+              jid,
+              alt: msg.key.remoteJidAlt || msg.key.participantAlt || "",
+              pn: msg.key.senderPn || msg.key.participantPn || "",
+              senderDigits, rawSenderDigits,
+            });
+          }
+          continue;
+        }
 
         if (!isPriv && ((db.bannedUsers || []).includes(numericUid) || (db.bannedChats || []).includes(jid))) continue;
         const text = getText(msg);
