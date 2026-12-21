@@ -57,7 +57,7 @@ function findBannerImage() {
 function buildOwnerCardText() {
   const botName = process.env.BOT_NAME || "BLACKY BOT";
   const version = process.env.BOT_VERSION || "2.0.0";
-  const owner = process.env.CARD_OWNER_NAME || "𝕭𝖞𝖗𝖔𝖓 𝕵𝖚𝖘𝖙𝖎𝖓𝖊";
+  const owner = process.env.CARD_OWNER_NAME || "𝖁𝖞𝖗𝖔𝖓 𝕵𝖚𝖘𝖙𝖎𝖓𝖊𓅓";
   const contact = process.env.CARD_OWNER_CONTACT || "https://wa.me/17282260157";
   const aiLine = process.env.CARD_AI_ENGINE || "qwen2.5:7b + Offline Whisper";
   return [
@@ -79,7 +79,7 @@ async function sendSelfDmWithRetry(sock, jid, payload, label, jobId) {
       return true;
     } catch (err) {
       const code = err?.output?.statusCode ?? "";
-      const stackTop = (err?.stack || "").split("\n").slice(0, 6).join(" | "); console.error(`[pair-web] failed ${label} (${jobId}) attempt ${attempt}:`, { status: code, data: err?.data, msg: err?.message, stack: stackTop });
+      const stackTop = (err?.stack || "").split("\n").slice(0, 6).join(" | "); console.error(`[pair-web] failed ${label} (${jobId}) attempt ${attempt}:`, { jid, status: code, data: err?.data, msg: err?.message, stack: stackTop });
       if (attempt < 2) await new Promise((r) => setTimeout(r, 2500));
     }
   }
@@ -124,16 +124,27 @@ async function runSocket(job) {
   const { state, saveCreds } = await useMultiFileAuthState(job.dir);
   const safeSaveCreds = makeSafeSaveCreds(job, saveCreds);
 
-  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  const baileysPkg = require("@whiskeysockets/baileys");
+  const sockLogger = pino({ level: "warn" });
+  let baileysVer = "unknown";
+  try { baileysVer = require("@whiskeysockets/baileys/package.json").version; } catch (_) {}
+  let version = [2, 3000, 1033846690];
+  try {
+    const r = typeof baileysPkg.fetchLatestWaWebVersion === "function"
+      ? await baileysPkg.fetchLatestWaWebVersion({})
+      : await fetchLatestBaileysVersion();
+    if (r?.version) version = r.version;
+  } catch (_) {}
   if (job.cleaned || job.state === "done" || job.state === "error" || !jobs.has(job.id)) return;
 
   const sock = makeWASocket({
-    ...(version ? { version } : {}),
-    auth: state,
-    logger: pino({ level: "warn" }),
-    browser: Browsers.ubuntu("Chrome"),
+    version,
+    auth: { creds: state.creds, keys: baileysPkg.makeCacheableSignalKeyStore(state.keys, sockLogger) },
+    logger: sockLogger,
+    browser: ["Ubuntu", "Chrome", "20.0.04"],
     printQRInTerminal: false,
-    markOnlineOnConnect: false,
+    markOnlineOnConnect: true,
+    syncFullHistory: false,
   });
   job.sock = sock;
   sock.ev.on("creds.update", safeSaveCreds);
@@ -179,7 +190,7 @@ async function runSocket(job) {
         const rawId = sock.user?.id || state.creds?.me?.id || "";
         const self = String(rawId).replace(/:\d+@/, "@");
         const lid = sock.user?.lid || state.creds?.me?.lid || "";
-        console.log(`[pair-web] open (${job.id}): self=${self || "EMPTY"} lid=${lid || "none"} ver=${JSON.stringify(version)} meKeys=${Object.keys(sock.user || {}).join(",")}`);
+        console.log(`[pair-web] open (${job.id}): self=${self || "EMPTY"} lid=${lid || "none"} ver=${JSON.stringify(version)} baileys=${baileysVer} node=${process.version} meKeys=${Object.keys(sock.user || {}).join(",")}`);
         if (self) {
           await new Promise((r) => setTimeout(r, 2000));
           if (!job.cleaned) {
