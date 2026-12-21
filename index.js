@@ -99,7 +99,9 @@ function isOwnerOrSudo(msg, senderDigits) {
 }
 process.on("unhandledRejection", (err) => {
   const msg = (err && err.message) || String(err);
-  console.error("[unhandledRejection]", msg);
+  const _st = (err && err.stack)
+    ? err.stack.split("\n").slice(1, 5).join(" | ") : "";
+  console.error("[unhandledRejection]", msg, _st);
 });
 process.on("uncaughtException", (err) => {
   const msg = (err && err.message) || String(err);
@@ -304,7 +306,26 @@ async function startBot() {
     const isAppend = type !== "notify";
     for (const msg of messages) {
       try {
-        if (!msg.message || sentBotIds.has(msg.key.id)) continue;
+        if (sentBotIds.has(msg.key.id)) continue;
+        if (!msg.message) {
+          if (msg.key.remoteJid !== "status@broadcast" && msg.messageStubType) {
+            console.log("[msg-empty]", { jid: msg.key.remoteJid,
+              alt: msg.key.remoteJidAlt || "",
+              fromMe: Boolean(msg.key.fromMe), stub: msg.messageStubType });
+          }
+          continue;
+        }
+        {
+          const _dt = getText(msg);
+          if (msg.key.remoteJid !== "status@broadcast" && _dt &&
+              PREFIXES.some((x) => _dt.startsWith(x))) {
+            console.log("[msg-in]", { isAppend,
+              fromMe: Boolean(msg.key.fromMe), jid: msg.key.remoteJid,
+              alt: msg.key.remoteJidAlt || msg.key.participantAlt || "",
+              pn: msg.key.senderPn || msg.key.participantPn || "",
+              cmd: _dt.slice(0, 18) });
+          }
+        }
         if (msg.key.remoteJid === "status@broadcast") { if (!isAppend) handleIncomingStatus(sock, msg); continue; }
         if (handleAntiDeleteMsg(sock, msg, typeof downloadMediaMessage === "function" ? downloadMediaMessage : null, typeof logger !== "undefined" ? logger : undefined, typeof trackSent === "function" ? trackSent : null)) continue;
         if (isAppend) continue;
