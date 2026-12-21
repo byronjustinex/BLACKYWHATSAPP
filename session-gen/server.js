@@ -59,15 +59,23 @@ function buildOwnerCardText() {
   const version = process.env.BOT_VERSION || "2.0.0";
   const owner = process.env.CARD_OWNER_NAME || "𝖁𝖞𝖗𝖔𝖓 𝕵𝖚𝖘𝖙𝖎𝖓𝖊𓅓";
   const contact = process.env.CARD_OWNER_CONTACT || "https://wa.me/17282260157";
-  const aiLine = process.env.CARD_AI_ENGINE || "qwen2.5:7b + Offline Whisper";
+  const aiLine = process.env.CARD_AI_ENGINE || "*qwen2.5:7b* + Offline Whisper";
   return [
-    `⚡ *${botName}*`,
+    "⚡ *" + botName + "*",
     "",
-    `│ Version: *${version} · Node ${process.version}*`,
-    `│ Owner: ${owner}`,
-    `│ Contact: ${contact}`,
-    `│ AI Engine: *${aiLine}*`,
-    "Features: Music · Stickers (`.s/.sv/.ttstk/.take`) · Status · Anti-Delete · Group Admin",
+    "> Version: *" + version + "* · Node *" + process.version + "*",
+    "> Owner: " + owner,
+    "> Contact: " + contact,
+    "> AI Engine: " + aiLine,
+    "> Features: Music · Stickers (`.s/.sv/.ttstk/.take`) · Status · Anti-Delete · Group Admin",
+    "",
+    "*COMMUNITY & LINKS*",
+    "> 📢 *WhatsApp Channel:* https://whatsapp.com/channel/0029VbBlYJI3AzNJtZ2Ud01r",
+    "> ✈️ *Telegram Channel:* https://t.me/blackytechx",
+    "> 💬 *Telegram Group:* https://t.me/blackytechh",
+    "> ▶️ *YouTube:* https://www.youtube.com/@byronjustinex",
+    "> 🐙 *GitHub:* https://github.com/byronjustinex",
+    "> 💻 *GitHub Repo:* https://github.com/byronjustinex/BLACKYWHATSAPP",
   ].join("\n");
 }
 
