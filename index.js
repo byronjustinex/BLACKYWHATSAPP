@@ -452,6 +452,7 @@ async function startBot() {
         }
 
         if (cmd === "choose_link") {
+          await sock.sendMessage(jid, { react: { text: "🎵", key: msg.key } }).catch(() => {});
           let label = arg;
           try { const f = await searchTracks(arg, 1); if (f[0]?.title) label = f[0].title; } catch (_) {}
           const sent = await reply(buildLinkCard(label));
@@ -462,6 +463,7 @@ async function startBot() {
         if (["song", "video", "get", "dl", "mixtape"].includes(cmd)) {
           if (!arg) return await reply(`🎵 Usage: *.${cmd} <song, mixtape name, or link>*`);
           const defaultMode = cmd === "video" ? "video" : "audio";
+          await sock.sendMessage(jid, { react: { text: cmd === "video" ? "🎬" : "🎵", key: msg.key } }).catch(() => {});
           if (/^https?:\/\//i.test(arg)) {
             const sent = await reply(buildLinkCard(arg));
             saveChoice(jid, numericUid, sent, { type: "link", target: arg, title: arg });
@@ -526,6 +528,7 @@ async function startBot() {
           return;
         }
         if (cmd === "play" || cmd === "addqueue") {
+          if (arg) await sock.sendMessage(jid, { react: { text: "🎵", key: msg.key } }).catch(() => {});
           if (!arg) return await reply("▶️ Usage: *.play <song>*");
           const q = getQueue(jid);
           if (!q.nowPlaying) { q.nowPlaying = arg; try { const m = await deliverMedia(jid, msg, arg, { mode: "audio" }); if (q.loop) q.items.push(m.title); } catch (_) {} finally { q.nowPlaying = null; } }
