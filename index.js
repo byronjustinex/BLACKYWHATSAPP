@@ -116,9 +116,13 @@ async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState(path.join(__dirname, "auth"));
   let version = [2, 3000, 1033846690];
   try {
-    const r = typeof baileys.fetchLatestWaWebVersion === "function" ? await baileys.fetchLatestWaWebVersion({}) : await fetchLatestBaileysVersion();
+    const fetchVer = () => (typeof baileys.fetchLatestWaWebVersion === "function" ? baileys.fetchLatestWaWebVersion({}) : fetchLatestBaileysVersion());
+    const r = await Promise.race([fetchVer(), new Promise((_, rej) => setTimeout(() => rej(new Error("version fetch timeout")), 6000))]);
     if (r?.version) version = r.version;
-  } catch (_) {}
+    console.log("[WA] using version", version.join("."));
+  } catch (e) {
+    console.warn("[WA] version fetch failed (" + (e?.message || e) + "), fallback", version.join("."));
+  }
 
   const sock = makeWASocket({
     version, logger,
@@ -170,15 +174,26 @@ async function startBot() {
     } catch (_) {}
   });
 
+  console.log("[WA] socket created, waiting for connection...");
   sock.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
-    if (qr) qrcode.generate(qr, { small: true });
+    if (qr) {
+      console.warn("[WA] QR requested (SESSION_ID missing, expired, or unlinked)");
+      qrcode.generate(qr, { small: true });
+    }
+    if (connection === "connecting") console.log("[WA] connecting...");
     if (connection === "open") {
       console.log("✅ BLACKYWHATSAPP connected with Live Progress & Mixtape Support!");
       try { require("./lib/welcome").sendConnectWelcome(sock, { trackSent: typeof trackSent === "function" ? trackSent : null }).catch((e) => console.error("[welcome err]", e.message)); } catch (e) { console.error("[welcome load err]", e.message); }
     }
     if (connection === "close") {
-      if (lastDisconnect?.error?.output?.statusCode === DisconnectReason.loggedOut) process.exit(1);
-      setTimeout(startBot, 3000);
+      const code = lastDisconnect?.error?.output?.statusCode;
+      const reason = lastDisconnect?.error?.message || String(lastDisconnect?.error || "unknown");
+      console.warn("[WA] closed code=" + code + " reason=" + reason);
+      if (code === DisconnectReason.loggedOut) {
+        console.error("[WA] loggedOut - re-pair and update SESSION_ID on Render");
+        process.exit(1);
+      }
+      setTimeout(startBot, code === 440 ? 10000 : 3000);
     }
   });
 
