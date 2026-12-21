@@ -127,6 +127,9 @@ async function startBot() {
     cachedGroupMetadata: async (jid) => groupCache.get(jid),
     markOnlineOnConnect: true,
     syncFullHistory: false,
+    placeholderResendCache: {
+      get: () => true, set: () => true, del: () => 1, flushAll: () => {},
+    },
   });
   const origSendMessage = sock.sendMessage.bind(sock);
   sock.sendMessage = async (jid, content, opts) => {
@@ -299,8 +302,27 @@ async function startBot() {
   global.__blackySock = sock;
   startPairServer(() => global.__blackySock);
   sock.ev.on("call", (calls) => handleCalls(sock, calls));
-  sock.ev.on("contacts.upsert", (c) => typeof cacheContacts === "function" && cacheContacts(c));
-  sock.ev.on("contacts.update", (c) => typeof cacheContacts === "function" && cacheContacts(c));
+  const lidMap = new Map();
+  const cleanLid = (v) => String(v || "").split("@")[0].split(":")[0].replace(/\D/g, "");
+  function recordLids(arr) {
+    if (!Array.isArray(arr)) return;
+    for (const x of arr) {
+      const id = String((x && x.id) || "");
+      const lid = String((x && x.lid) || "");
+      if (id.includes("@s.whatsapp.net") && lid.includes("@lid")) {
+        const ld = cleanLid(lid), pd = cleanLid(id);
+        if (ld && pd) lidMap.set(ld, pd);
+      }
+    }
+  }
+  sock.ev.on("contacts.upsert", (c) => {
+    recordLids(c);
+    if (typeof cacheContacts === "function") cacheContacts(c);
+  });
+  sock.ev.on("contacts.update", (c) => {
+    recordLids(c);
+    if (typeof cacheContacts === "function") cacheContacts(c);
+  });
   sock.ev.on("messages.update", (updates) => handleAntiDeleteUpdate(sock, updates, typeof trackSent === "function" ? trackSent : null));
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
     const isAppend = type !== "notify";
@@ -339,10 +361,17 @@ async function startBot() {
           .split("@")[0].split(":")[0].replace(/\D/g, "");
         const senderDigits = stripDev(senderJid);
         const rawSenderDigits = stripDev(rawSenderJid);
-        const numericUid = senderDigits.slice(-12) || "1001";
+        if (String(rawSenderJid).endsWith("@lid") &&
+            String(senderJid).endsWith("@s.whatsapp.net") &&
+            rawSenderDigits && senderDigits) {
+          lidMap.set(rawSenderDigits, senderDigits);
+        }
+        const mappedPn = lidMap.get(rawSenderDigits) || "";
+        const numericUid = (mappedPn || senderDigits).slice(-12) || "1001";
         const pushName = msg.pushName || numericUid;
         const isPriv = Boolean(msg.key.fromMe)
           || isOwnerOrSudo(msg, senderDigits) || isSudo(senderDigits)
+          || Boolean(mappedPn && (isOwnerOrSudo(msg, mappedPn) || isSudo(mappedPn)))
           || (rawSenderDigits !== senderDigits && (
             isOwnerOrSudo(msg, rawSenderDigits) || isSudo(rawSenderDigits)
           ));
