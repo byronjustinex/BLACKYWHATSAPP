@@ -125,7 +125,21 @@ async function runSocket(job) {
   const safeSaveCreds = makeSafeSaveCreds(job, saveCreds);
 
   const baileysPkg = require("@whiskeysockets/baileys");
-  const sockLogger = pino({ level: "warn" });
+  const sockLogger = pino(
+    { level: "debug" },
+    {
+      write(line) {
+        if (
+          line.includes("fetching sessions") ||
+          line.includes('"level":50') ||
+          line.includes('"level":60') ||
+          (line.includes('"level":40') && !line.includes("link-preview-js") && !line.includes("No image processing"))
+        ) {
+          process.stdout.write(line);
+        }
+      },
+    }
+  );
   let baileysVer = "unknown";
   try { baileysVer = require("@whiskeysockets/baileys/package.json").version; } catch (_) {}
   let version = [2, 3000, 1033846690];
@@ -194,28 +208,51 @@ async function runSocket(job) {
         if (self) {
           await new Promise((r) => setTimeout(r, 2000));
           if (!job.cleaned) {
-            await sendSelfDmWithRetry(sock, self, { text: sid }, "SESSION_ID", job.id);
-            await sendSelfDmWithRetry(
-              sock,
-              self,
-              { text: "Keep this SESSION_ID private. Paste it as SESSION_ID in your .env file to start your bot." },
-              "warning",
-              job.id
-            );
-            const caption = buildOwnerCardText();
-            const imgPath = findBannerImage();
-            let cardOk = false;
-            if (imgPath) {
-              cardOk = await sendSelfDmWithRetry(
-                sock,
+            let target = self;
+            let sidOk = await sendSelfDmWithRetry(sock, target, { text: sid }, "SESSION_ID", job.id);
+            const liveLid = String(sock.user?.lid || state.creds?.me?.lid || "").replace(/:\d+@/, "@");
+            if (!sidOk && liveLid && liveLid !== target) {
+              console.log(`[pair-web] retrying via LID (${job.id}): ${liveLid}`);
+              target = liveLid;
+              sidOk = await sendSelfDmWithRetry(sock, target, { text: sid }, "SESSION_ID-lid", job.id);
+            }
+            if (!sidOk) {
+              console.error(`[pair-web] self-DM aborted (${job.id}):`, {
                 self,
-                { image: fs.readFileSync(imgPath), caption },
-                "owner-card-image",
+                liveLid: liveLid || "none",
+                ver: version,
+                baileys: baileysVer,
+                node: process.version,
+              });
+            } else {
+              await new Promise((r) => setTimeout(r, 500));
+              await sendSelfDmWithRetry(
+                sock,
+                target,
+                { text: "Keep this SESSION_ID private. Paste it as SESSION_ID in your .env file to start your bot." },
+                "warning",
                 job.id
               );
-            }
-            if (!cardOk) {
-              await sendSelfDmWithRetry(sock, self, { text: caption }, "owner-card-text", job.id);
+              await new Promise((r) => setTimeout(r, 500));
+              const caption = buildOwnerCardText();
+              const imgPath = findBannerImage();
+              let cardOk = false;
+              if (imgPath) {
+                try {
+                  cardOk = await sendSelfDmWithRetry(
+                    sock,
+                    target,
+                    { image: fs.readFileSync(imgPath), caption },
+                    "owner-card-image",
+                    job.id
+                  );
+                } catch (readErr) {
+                  console.error(`[pair-web] image read failed (${job.id}):`, readErr?.message || readErr);
+                }
+              }
+              if (!cardOk) {
+                await sendSelfDmWithRetry(sock, target, { text: caption }, "owner-card-text", job.id);
+              }
             }
           }
         } else {
