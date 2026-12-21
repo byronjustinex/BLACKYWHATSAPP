@@ -97,6 +97,17 @@ function isOwnerOrSudo(msg, senderDigits) {
   if (OWNER_NUMBER && senderDigits.endsWith(OWNER_NUMBER)) return true;
   return (db.sudoers || []).some((s) => s && senderDigits.endsWith(s));
 }
+process.on("unhandledRejection", (err) => {
+  const msg = (err && err.message) || String(err);
+  console.error("[unhandledRejection]", msg);
+});
+process.on("uncaughtException", (err) => {
+  const msg = (err && err.message) || String(err);
+  console.error("[uncaughtException]", msg);
+  const keep = err?.isBoom || /bad-request|Timed Out|Connection Closed|ECONN/i.test(msg);
+  if (!keep) process.exit(1);
+});
+
 async function startBot() {
   try { require("./lib/session_id").restoreSessionFromEnv(path.join(__dirname, "auth")); } catch (e) { console.error("[session] restore err:", e.message); }
   const { state, saveCreds } = await useMultiFileAuthState(path.join(__dirname, "auth"));
@@ -115,6 +126,21 @@ async function startBot() {
     markOnlineOnConnect: true,
     syncFullHistory: false,
   });
+  const origSendMessage = sock.sendMessage.bind(sock);
+  sock.sendMessage = async (jid, content, opts) => {
+    try {
+      return await origSendMessage(jid, content, opts);
+    } catch (err) {
+      const normJ = (v) => String(v || "").replace(/:\d+@/, "@").trim();
+      const selfId = normJ(sock?.user?.id);
+      const selfLid = normJ(sock?.user?.lid);
+      const bad = err?.data === 400 || /bad-request/i.test(String(err?.message || ""));
+      if (bad && selfId && selfLid && selfId !== selfLid && normJ(jid) === selfId) {
+        return await origSendMessage(selfLid, content, opts);
+      }
+      throw err;
+    }
+  };
 
   sock.ev.on("creds.update", saveCreds);
   sock.ev.on("groups.update", async ([ev]) => { try { if (ev?.id) groupCache.set(ev.id, await sock.groupMetadata(ev.id)); } catch (_) {} });
