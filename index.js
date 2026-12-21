@@ -383,6 +383,7 @@ async function startBot() {
   sock.ev.on("group-participants.update", (u) => {
     try { require("./plugins/locks").onParticipantsUpdate(sock, u); } catch (e) { console.error("[locks welcome err]", e.message); }
   });
+  try { require("./plugins/everyday").init(sock); } catch (e) { console.error("[everyday init err]", e.message); }
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
     const isAppend = type !== "notify";
     for (const msg of messages) {
