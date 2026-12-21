@@ -35,6 +35,7 @@ if (process.env.PORT && Number(process.env.PORT) !== Number(process.env.PAIR_POR
 
 const { db, saveDb, getUser, getGroup, recordTrackPlay } = require("./lib/db");
 const { PLAYER_API, cleanTitle, searchTracks, downloadMedia, identifyAudioBuffer, getProxyStatus, FX_FILTERS } = require("./lib/downloader");
+const playerApiHeaders = () => (process.env.PLAYER_API_KEY || "").trim() ? { Authorization: "Bearer " + process.env.PLAYER_API_KEY.trim() } : {};
 const { startPresence } = require("./lib/presence");
 const { checkWorkMode } = require("./lib/config_store");
 const { isSudo } = require("./lib/sudo");
@@ -387,7 +388,7 @@ async function startBot() {
         if (picked) {
           if (picked.action === "lyrics") {
             try {
-              const r = await axios.get(`${PLAYER_API}/api/lyrics`, { params: { title: picked.title, q: picked.title }, timeout: 8000 });
+              const r = await axios.get(`${PLAYER_API}/api/lyrics`, { params: { title: picked.title, q: picked.title }, headers: playerApiHeaders(), timeout: 8000 });
               const raw = r.data?.plain || r.data?.lyrics || "";
               await reply(raw ? `🎤 *LYRICS: ${picked.title.toUpperCase()}*\n\n${raw.replace(/\[\d{2}:\d{2}(?:\.\d+)?\]\s*/g, "").trim().slice(0, 3500)}` : `❌ No lyrics found for *${picked.title}*.`);
             } catch (_) { await reply(`❌ Could not fetch lyrics for *${picked.title}*.`); }
@@ -488,7 +489,7 @@ async function startBot() {
         if (cmd === "myid" || cmd === "id") return await reply(`🪪 *${pushName}*\n• ID: *${numericUid}*\n• Plays: *${userRec.downloads}*\n• Favorites: *${userRec.favorites.length}*` + (playerLink ? `\n• Player: ${playerLink}` : ""));
         if (cmd === "ping" || cmd === "speedtest") {
           const t0 = Date.now(); let api = "Offline";
-          try { await axios.get(`${PLAYER_API}/api/live`, { timeout: 3000 }); api = "Online"; } catch (_) {}
+          try { await axios.get(`${PLAYER_API}/api/live`, { headers: playerApiHeaders(), timeout: 3000 }); api = "Online"; } catch (_) {}
           const px = getProxyStatus();
           return await reply(`⚡ *BLACKYWHATSAPP STATUS*\n• Live Player API: *${api}* (${Date.now() - t0} ms)\n• WARP Proxy: *${px.warp}*\n• PO-Token Server: *${px.bgutil}*`);
         }
@@ -498,7 +499,7 @@ async function startBot() {
         }
         if (cmd === "live" || cmd === "player") {
           let line = "";
-          try { const r = await axios.get(`${PLAYER_API}/api/live`, { timeout: 4000 }); const now = r.data?.track?.title || r.data?.title; if (now) line = `\n🎶 *On Air:* ${cleanTitle(now)}`; } catch (_) {}
+          try { const r = await axios.get(`${PLAYER_API}/api/live`, { headers: playerApiHeaders(), timeout: 4000 }); const now = r.data?.track?.title || r.data?.title; if (now) line = `\n🎶 *On Air:* ${cleanTitle(now)}`; } catch (_) {}
           return await reply(`🎧 *BLACKY MUSIC — LIVE PLAYER*\nSynced lyrics, cover art & 21s Auto-Mix.${line}` + (playerLink ? `\n\n👉 *Launch:*\n${playerLink}` : ""));
         }
         if (cmd === "multisong" || cmd === "batch") {
@@ -554,14 +555,14 @@ async function startBot() {
         if (["favorites", "favs", "saved"].includes(cmd)) return await reply(userRec.favorites.length ? `❤️ *FAVORITES*\n\n${userRec.favorites.map((t, i) => `${i + 1}. ${t}`).join("\n")}` : "💔 No favorites yet.");
         if (cmd === "history" || cmd === "recent") return await reply(userRec.history.length ? `🕒 *RECENT TRACKS*\n\n${userRec.history.map((t, i) => `${i + 1}. ${t.title}`).join("\n")}` : "🕒 No history yet.");
         if (["charts", "trending", "topcharts", "toptracks"].includes(cmd)) {
-          try { const r = await axios.get(`${PLAYER_API}/api/charts/global`, { timeout: 6000 }); const items = (r.data?.tracks || r.data?.results || r.data || []).slice(0, 10); return await reply(items.length ? `🔥 *TOP CHARTS*\n\n${items.map((t, i) => `${i + 1}. *${cleanTitle(t.title)}*`).join("\n")}` : "⚠️ Charts unavailable."); } catch (_) { return await reply("⚠️ Could not load charts."); }
+          try { const r = await axios.get(`${PLAYER_API}/api/charts/global`, { headers: playerApiHeaders(), timeout: 6000 }); const items = (r.data?.tracks || r.data?.results || r.data || []).slice(0, 10); return await reply(items.length ? `🔥 *TOP CHARTS*\n\n${items.map((t, i) => `${i + 1}. *${cleanTitle(t.title)}*`).join("\n")}` : "⚠️ Charts unavailable."); } catch (_) { return await reply("⚠️ Could not load charts."); }
         }
         if (cmd === "albums" || cmd === "podcasts") {
-          try { const r = await axios.get(`${PLAYER_API}/api/${cmd}`, { timeout: 6000 }); const items = (r.data?.albums || r.data?.podcasts || r.data?.items || r.data || []).slice(0, 10); return await reply(items.length ? `💿 *${cmd.toUpperCase()}*\n\n${items.map((x, i) => `${i + 1}. *${cleanTitle(x.title || x.name)}*`).join("\n")}` : `⚠️ No ${cmd} available.`); } catch (_) { return await reply(`⚠️ Could not load ${cmd}.`); }
+          try { const r = await axios.get(`${PLAYER_API}/api/${cmd}`, { headers: playerApiHeaders(), timeout: 6000 }); const items = (r.data?.albums || r.data?.podcasts || r.data?.items || r.data || []).slice(0, 10); return await reply(items.length ? `💿 *${cmd.toUpperCase()}*\n\n${items.map((x, i) => `${i + 1}. *${cleanTitle(x.title || x.name)}*`).join("\n")}` : `⚠️ No ${cmd} available.`); } catch (_) { return await reply(`⚠️ Could not load ${cmd}.`); }
         }
         if (cmd === "lyrics") {
           const q = arg || userRec.lastTrack?.title; if (!q) return await reply("🎤 Usage: *.lyrics <song>*");
-          try { const r = await axios.get(`${PLAYER_API}/api/lyrics`, { params: { title: q, q }, timeout: 8000 }); const raw = r.data?.plain || r.data?.lyrics || ""; return await reply(raw ? `🎤 *LYRICS: ${q.toUpperCase()}*\n\n${raw.replace(/\[\d{2}:\d{2}(?:\.\d+)?\]\s*/g, "").trim().slice(0, 3500)}` : `❌ No lyrics found for *${q}*.`); } catch (_) { return await reply(`❌ Could not fetch lyrics for *${q}*.`); }
+          try { const r = await axios.get(`${PLAYER_API}/api/lyrics`, { params: { title: q, q }, headers: playerApiHeaders(), timeout: 8000 }); const raw = r.data?.plain || r.data?.lyrics || ""; return await reply(raw ? `🎤 *LYRICS: ${q.toUpperCase()}*\n\n${raw.replace(/\[\d{2}:\d{2}(?:\.\d+)?\]\s*/g, "").trim().slice(0, 3500)}` : `❌ No lyrics found for *${q}*.`); } catch (_) { return await reply(`❌ Could not fetch lyrics for *${q}*.`); }
         }
         if (cmd === "welcome" || cmd === "antilink") { if (!isGroup) return await reply("⚠️ Group setting only."); const v = arg.toLowerCase(); if (v !== "on" && v !== "off") return await reply(`⚙️ Usage: *.${cmd} on* or *.${cmd} off*`); getGroup(jid)[cmd] = v === "on"; saveDb(); return await reply(`✅ Group *${cmd}* set to *${v.toUpperCase()}*.`); }
         if (isPriv) {
