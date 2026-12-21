@@ -77,12 +77,33 @@ pm2 start ecosystem.config.js && pm2 save && pm2 startup
 | `MEDIA_API_KEY` / `MEDIA_BASE_URL` / `MEDIA_VISION_MODEL` | blank | Optional overrides for voice transcription, image generation, and image vision |
 | `YTDLP_PROXY` / `YTDLP_COOKIES` | blank | Optional proxy or cookies file path if YouTube blocks a cloud host IP |
 
-## One-Click Deploy on Render (Free Tier)
+## Deploy (Railway, Heroku, or VPS)
 
-1. Click **Pair Bot** above (or open https://blackywhatsapp.onrender.com) and copy your `BLACKY~...` `SESSION_ID`.
-2. Click the button below, enter your `SESSION_ID` and `OWNER_NUMBER` (country code digits only), and deploy.
+Choose **Railway**, **Heroku**, or your own **VPS** to run **BLACKYWHATSAPP**.
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/byronjustinex/BLACKYWHATSAPP)
+<p align="left">
+  <a href="https://railway.app/template/new?template=https://github.com/byronjustinex/BLACKYWHATSAPP">
+    <img src="https://railway.app/button.svg" alt="Deploy on Railway" />
+  </a>
+  &nbsp;
+  <a href="https://heroku.com/deploy?template=https://github.com/byronjustinex/BLACKYWHATSAPP">
+    <img src="https://www.herokucdn.com/deploy/button.svg" alt="Deploy to Heroku" />
+  </a>
+</p>
+
+### Required Environment Variables (Railway & Heroku)
+
+| Variable | Description | Example |
+| :--- | :--- | :--- |
+| `SESSION_ID` | WhatsApp session string generated via pairing | `BLACKY~...` |
+| `PLAYER_API` | Base URL for your Music API Gateway | `https://byronjustinex.blog/music-api` |
+| `PLAYER_API_KEY` | Bearer API key issued for your deployment | `your-api-key` |
+
+### Deploy on Your Own VPS (Ubuntu/Debian)
+
+1. Clone and install: `git clone https://github.com/byronjustinex/BLACKYWHATSAPP.git && cd BLACKYWHATSAPP && npm install`
+2. Create `.env` with `SESSION_ID`, `PLAYER_API`, and `PLAYER_API_KEY` (or `http://127.0.0.1:8088` locally).
+3. Start with `node index.js` (or run under **systemd** / **PM2** for 24/7 uptime).
 
 ### AI Provider Presets (Optional)
 | Provider | `AI_BASE_URL` | Notes |
@@ -98,3 +119,22 @@ pm2 start ecosystem.config.js && pm2 save && pm2 startup
 > - Runtime `.addsudo` edits are stored on temporary disk and reset on redeploy. Add `SUDO_NUMBERS` in **Environment** (comma-separated) so sudo access persists. If a sudo user uses a WhatsApp username (`@lid`) and arrives with an empty `alt` field, include their LID digits alongside their phone number (check `[auth-skip]` in logs to find it).
 > - If you want AI chat/auto-reply enabled on Render, set `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL` in **Environment**.
 > - Redeploys briefly overlap the old and new containers (causing a harmless one-time `Connection Closed` / `1006`). After a redeploy, send one plain message (like `hi`) in a chat if an incoming message stalls on decryption while fresh Signal keys establish.
+## Deploy
+
+Choose **Railway**, **Heroku**, or your own **VPS** to run **BLACKYWHATSAPP**.
+
+<p align="left">
+  <a href="https://railway.app/template/new?template=https://github.com/byronjustinex/BLACKYWHATSAPP">
+    <img src="https://railway.app/button.svg" alt="Deploy on Railway" />
+  </a>
+  &nbsp;
+  <a href="https://heroku.com/deploy?template=https://github.com/byronjustinex/BLACKYWHATSAPP">
+    <img src="https://www.herokucdn.com/deploy/button.svg" alt="Deploy to Heroku" />
+  </a>
+</p>
+
+### Required Environment Variables (Railway & Heroku)
+
+| Variable | Description | Example |
+| :--- | :--- | :--- |
+| `SESSION_ID`
