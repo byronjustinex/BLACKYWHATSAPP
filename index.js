@@ -380,6 +380,9 @@ async function startBot() {
     if (typeof cacheContacts === "function") cacheContacts(c);
   });
   sock.ev.on("messages.update", (updates) => handleAntiDeleteUpdate(sock, updates, typeof trackSent === "function" ? trackSent : null));
+  sock.ev.on("group-participants.update", (u) => {
+    try { require("./plugins/locks").onParticipantsUpdate(sock, u); } catch (e) { console.error("[locks welcome err]", e.message); }
+  });
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
     const isAppend = type !== "notify";
     for (const msg of messages) {
@@ -458,6 +461,7 @@ async function startBot() {
           try {
             if (await require("./plugins/antispam").checkSpam({ sock, msg, jid, text })) continue;
             if (await require("./plugins/rose").onGroupMessage({ sock, msg, jid, text })) continue;
+            if (await require("./plugins/locks").onGroupMessage({ sock, msg, jid, text })) continue;
           } catch (e) { console.error("[antispam err]", e.message); }
         }
         if (!usedPrefix && text) {
