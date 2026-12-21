@@ -1,0 +1,21 @@
+{
+  "name": "BLACKYWHATSAPP",
+  "description": "WhatsApp Music, Video, Stickers & AI Bot",
+  "repository": "https://github.com/byronjustinex/BLACKYWHATSAPP",
+  "stack": "container",
+  "env": {
+    "SESSION_ID": {
+      "description": "WhatsApp session string (starts with BLACKY~)",
+      "required": true
+    },
+    "PLAYER_API": {
+      "description": "Base URL for your music API gateway (e.g. https://byronjustinex.blog/music-api)",
+      "value": "https://byronjustinex.blog/music-api",
+      "required": true
+    },
+    "PLAYER_API_KEY": {
+      "description": "Bearer API key for PLAYER_API",
+      "required": true
+    }
+  }
+}
