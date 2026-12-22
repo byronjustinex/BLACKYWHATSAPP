@@ -5,7 +5,7 @@ const { isAdminCached, getGroupMeta } = require("../lib/groupCache");
 
 const DATA_FILE = path.join(__dirname, "..", "data", "rose_data.json");
 const CMDS = [
-  "save", "get", "notes", "clear",
+  "rsave", "get", "notes", "clear",
   "filter", "filters", "stopfilter",
   "warn", "warns", "resetwarn",
   "setrules", "rules",
@@ -48,10 +48,10 @@ async function handle({ cmd, arg, jid, msg, reply, sock }) {
   const raw = (arg || "").trim();
 
   // --- NOTES ---
-  if (cmd === "save") {
+  if (cmd === "rsave") {
     if (!adminOk) return (await reply(ui.info("ADMIN ONLY", "Only admins can save notes.")), true);
     const m = raw.match(/^(\S+)\s+([\s\S]+)$/);
-    if (!m) return (await reply(ui.info("USAGE", "`.save <name> <text>`")), true);
+    if (!m) return (await reply(ui.info("USAGE", "`.rsave <name> <text>`")), true);
     g.notes[m[1].toLowerCase()] = m[2].trim();
     saveDb(db);
     await reply(ui.ok("NOTE SAVED", `Saved *${m[1].toLowerCase()}*. Recall with \`.get ${m[1].toLowerCase()}\` or \`#${m[1].toLowerCase()}\`.`));
