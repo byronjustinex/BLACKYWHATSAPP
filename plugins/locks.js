@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const ui = require("../lib/ui");
+const { isAdminCached, getGroupMeta } = require("../lib/groupCache");
 
 const DATA_FILE = path.join(__dirname, "..", "data", "locks_data.json");
 const CMDS = [
@@ -27,14 +28,7 @@ function getGrp(db, jid) {
   if (!db[jid]) db[jid] = { locks: [], welcome: "", goodbye: "" };
   return db[jid];
 }
-async function isAdmin(sock, jid, sender) {
-  try {
-    const meta = await sock.groupMetadata(jid);
-    const base = (sender || "").split(":")[0];
-    const p = (meta.participants || []).find((x) => x.id === sender || x.id.split(":")[0] === base);
-    return Boolean(p && (p.admin === "admin" || p.admin === "superadmin"));
-  } catch { return false; }
-}
+const isAdmin = isAdminCached;
 function recordMsgKey(jid, key) {
   if (!jid || !jid.endsWith("@g.us") || !key?.id) return;
   let arr = msgHistory.get(jid);
@@ -112,7 +106,7 @@ async function handle({ cmd, arg, jid, msg, reply, sock }) {
   if (cmd === "testwelcome" || cmd === "testgoodbye") {
     const key = cmd === "testwelcome" ? "welcome" : "goodbye";
     const tpl = g[key] || (key === "welcome" ? "Welcome {user} to *{group}*! We now have *{count}* members." : "Goodbye {user} from *{group}*. Now *{count}* members left.");
-    const meta = await sock.groupMetadata(jid);
+    const meta = await getGroupMeta(sock, jid);
     const text = formatTpl(tpl, { userJid: sender, groupName: meta.subject || "this group", count: meta.participants?.length || 0 });
     await sock.sendMessage(jid, { text, mentions: [sender] }, { quoted: msg });
     return true;
@@ -120,7 +114,7 @@ async function handle({ cmd, arg, jid, msg, reply, sock }) {
 
   // --- REPORT TO ADMINS ---
   if (cmd === "report") {
-    const meta = await sock.groupMetadata(jid);
+    const meta = await getGroupMeta(sock, jid);
     const admins = (meta.participants || []).filter((p) => p.admin === "admin" || p.admin === "superadmin").map((p) => p.id);
     if (!admins.length) return (await reply(ui.info("REPORT", "No admins found in this group.")), true);
     const ctx = msg?.message?.extendedTextMessage?.contextInfo;
@@ -210,7 +204,7 @@ async function onParticipantsUpdate(sock, update) {
   const tpl = action === "add" ? g?.welcome : g?.goodbye;
   if (!tpl) return;
   try {
-    const meta = await sock.groupMetadata(jid);
+    const meta = await getGroupMeta(sock, jid);
     for (const userJid of participants) {
       const text = formatTpl(tpl, { userJid, groupName: meta.subject || "this group", count: meta.participants?.length || 0 });
       await sock.sendMessage(jid, { text, mentions: [userJid] }).catch(() => {});

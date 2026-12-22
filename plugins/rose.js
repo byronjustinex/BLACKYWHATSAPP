@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const ui = require("../lib/ui");
+const { isAdminCached, getGroupMeta } = require("../lib/groupCache");
 
 const DATA_FILE = path.join(__dirname, "..", "data", "rose_data.json");
 const CMDS = [
@@ -25,14 +26,7 @@ function getGrp(db, jid) {
   if (!db[jid]) db[jid] = { notes: {}, filters: {}, warns: {}, rules: "", blocklist: [] };
   return db[jid];
 }
-async function isAdmin(sock, jid, sender) {
-  try {
-    const meta = await sock.groupMetadata(jid);
-    const base = (sender || "").split(":")[0];
-    const p = (meta.participants || []).find((x) => x.id === sender || x.id.split(":")[0] === base);
-    return Boolean(p && (p.admin === "admin" || p.admin === "superadmin"));
-  } catch { return false; }
-}
+const isAdmin = isAdminCached;
 function getTargetUser(msg) {
   const ctx = msg?.message?.extendedTextMessage?.contextInfo;
   if (ctx?.mentionedJid?.length) return ctx.mentionedJid[0];

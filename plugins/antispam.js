@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const ui = require("../lib/ui");
+const { isAdminCached, getGroupMeta } = require("../lib/groupCache");
 
 const CMDS = ["antispam"];
 const CFG_FILE = path.join(__dirname, "..", "data", "antispam.json");
@@ -21,13 +22,7 @@ function saveCfg(cfg) {
   } catch {}
 }
 
-async function isAdmin(sock, jid, sender) {
-  try {
-    const meta = await sock.groupMetadata(jid);
-    const p = (meta.participants || []).find((x) => x.id === sender || x.id.split(":")[0] === sender.split(":")[0]);
-    return Boolean(p && (p.admin === "admin" || p.admin === "superadmin"));
-  } catch { return false; }
-}
+const isAdmin = isAdminCached;
 
 async function handle({ cmd, arg, jid, msg, reply, sock }) {
   if (!CMDS.includes(cmd)) return false;

@@ -28,3 +28,4 @@ tmp/
 *.db
 *.sqlite*
 ai_rules.txt
+data/*.json
