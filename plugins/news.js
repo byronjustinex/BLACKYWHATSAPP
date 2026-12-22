@@ -103,17 +103,21 @@ async function handle({ cmd, arg, jid, reply }) {
   return true;
 }
 
-async function handlePassive({ text, jid, msg, reply }) {
+async function handleCasual({ text, jid, msg, reply }) {
   const raw = (text || "").trim();
   if (!/^\d{1,2}$/.test(raw)) return false;
   const entry = newsCache.get(jid);
   if (!entry || Date.now() - entry.at > CACHE_TTL_MS) return false;
   const q = msg?.message?.extendedTextMessage?.contextInfo?.quotedMessage;
-  if (!q) return false;
+  if (!q) {
+    if (Date.now() - entry.at > 5 * 60 * 1000) return false;
+    const n = parseInt(raw, 10);
+    return n >= 1 && n <= entry.items.length ? sendFullStory(jid, n, reply) : false;
+  }
   const qText = q.conversation || q.extendedTextMessage?.text || q.imageMessage?.caption || "";
   if (!/NEWS|KENYA \(LOCAL\)|INTERNATIONAL/i.test(qText)) return false;
   const n = parseInt(raw, 10);
   return n >= 1 && n <= entry.items.length ? sendFullStory(jid, n, reply) : false;
 }
 
-module.exports = { handle, handlePassive };
+module.exports = { handle, handleCasual };
