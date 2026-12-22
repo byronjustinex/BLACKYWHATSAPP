@@ -28,10 +28,11 @@
 
 ## Main Features
 - **Music & Downloads:** `.song`, `.video`, `.tt`, `.ig`, `.fb`, `.x`, `.lyrics`
-- **Stickers & Media:** `.s`, `.sv`, `.ttstk`, `.take`, `.toimg`, `.tomp3`, `.url`, `.vv`, `.getpp`
-- **Group Moderation:** `.welcome`, `.goodbye`, `.antilink off|delete|warn|kick`, `.antibadword`, `.warn`, `.warns`, `.resetwarn`, `.kick`, `.add`, `.promote`, `.demote`, `.mute`, `.unmute`, `.tagall`, `.hidetag`, `.invite`
+- **Stickers & Media:** `.s`, `.sv`, `.ttstk`, `.take`, `.toimg`, `.tomp3`, `.tovn`, `.tts`, `.url`, `.vv`, `.getpp`
+- **Group Moderation & Miss Rose Features:** `.welcome`, `.goodbye`, `.setwelcome`, `.setgoodbye`, `.antispam on|off`, `.lock`/`.unlock links|stickers|media|all`, `.antilink`, `.antibadword`, `.addblock`/`.blocklist`, `.rsave`/`.get`/`.notes`/`#note`, `.filter`/`.filters`, `.setrules`/`.rules`, `.warn`/`.warns`/`.resetwarn`, `.report`/`@admin`, `.purge`, `.kick`, `.add`, `.promote`, `.demote`, `.mute`, `.unmute`, `.tagall`, `.hidetag`, `.invite`, `.poll`
 - **Privacy & Controls:** `.antidelete`, `.anticall`, `.antivo`, `.autoread`, `.autotyping`, `.autorecord`, `.afk`, `.mode`, `.addsudo`, `.lang en|sw`
-- **Utilities & Owner:** `.qr`, `.weather`, `.currency`, `.setppbot`, `.setnamebot`, `.setbio`, `.cleartmp`, `.update`, `.owner`, `.channel`, `.links`, `.repo`, `.ping`, `.alive`, `.menu` / `.start`
+- **Games & Fun:** `.wc` (Word Chain), `.hm` (Hangman), `.ttt` (Tic-Tac-Toe), `.scramble`, `.lyricquiz`, `.gamestop`, `.truth`, `.dare`, `.wyr`, `.ship`, `.joke`
+- **Utilities & Owner:** `.remind`/`.reminders`, `.calc`, `.wiki`, `.define`, `.qr`, `.weather`, `.currency`, `.setppbot`, `.setnamebot`, `.setbio`, `.cleartmp`, `.update`, `.owner`, `.channel`, `.links`, `.repo`, `.ping`, `.alive`, `.menu` / `.start`
 - **AI Tools:** `ai` / `.ai`, `.tr`, `.summarize`, `.rewrite`, `.transcribe` (OpenAI-compatible APIs like OpenAI, Groq, OpenRouter, Gemini, or local Ollama / Whisper)
 
 ## Pairing Options
@@ -119,22 +120,3 @@ Choose **Railway**, **Heroku**, or your own **VPS** to run **BLACKYWHATSAPP**.
 > - Runtime `.addsudo` edits are stored on temporary disk and reset on redeploy. Add `SUDO_NUMBERS` in **Environment** (comma-separated) so sudo access persists. If a sudo user uses a WhatsApp username (`@lid`) and arrives with an empty `alt` field, include their LID digits alongside their phone number (check `[auth-skip]` in logs to find it).
 > - If you want AI chat/auto-reply enabled on Render, set `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL` in **Environment**.
 > - Redeploys briefly overlap the old and new containers (causing a harmless one-time `Connection Closed` / `1006`). After a redeploy, send one plain message (like `hi`) in a chat if an incoming message stalls on decryption while fresh Signal keys establish.
-## Deploy
-
-Choose **Railway**, **Heroku**, or your own **VPS** to run **BLACKYWHATSAPP**.
-
-<p align="left">
-  <a href="https://railway.app/template/new?template=https://github.com/byronjustinex/BLACKYWHATSAPP">
-    <img src="https://railway.app/button.svg" alt="Deploy on Railway" />
-  </a>
-  &nbsp;
-  <a href="https://heroku.com/deploy?template=https://github.com/byronjustinex/BLACKYWHATSAPP">
-    <img src="https://www.herokucdn.com/deploy/button.svg" alt="Deploy to Heroku" />
-  </a>
-</p>
-
-### Required Environment Variables (Railway & Heroku)
-
-| Variable | Description | Example |
-| :--- | :--- | :--- |
-| `SESSION_ID`
